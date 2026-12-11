@@ -1,3 +1,3 @@
 output "site_url" {
-  value = "https://${aws_cloudfront_distribution.site.domain_name}"
+  value = trimsuffix(aws_lambda_function_url.site.function_url, "/")
 }
