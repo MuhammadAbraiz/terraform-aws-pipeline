@@ -15,3 +15,6 @@ apply.log
 checkov.json
 checkov.err
 summary.md
+
+# Lambda zip built during plan
+.build/

@@ -19,7 +19,7 @@
   <main>
     <span class="tag">Deployed by an approved Terraform plan</span>
     <h1>Pull requests can plan.<br>Only main can apply.</h1>
-    <p>This page is served from a private S3 bucket through CloudFront. It reached AWS only after these steps passed:</p>
+    <p>This page is served from a private S3 bucket through a Lambda function URL. It reached AWS only after these steps passed:</p>
     <ol>
       <li><code>terraform plan</code> with a read-only role</li>
       <li>Checkov scan of the plan</li>
