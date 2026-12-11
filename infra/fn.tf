@@ -3,20 +3,12 @@ locals {
   fn_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project}-site-fn-boundary"
 }
 
-# The zip is built during plan, but the apply job runs on a fresh runner
-# from the saved plan. So the zip bytes go into the plan through the S3
-# object below, and the function reads its code from S3.
+# Built during plan. The apply job runs on a fresh runner, so deploy.yml
+# stores .build/ next to the saved plan and restores it before apply.
 data "archive_file" "fn" {
   type        = "zip"
   source_file = "${path.module}/fn/handler.py"
   output_path = "${path.module}/.build/site-fn.zip"
-}
-
-resource "aws_s3_object" "fn" {
-  bucket         = aws_s3_bucket.site.id
-  key            = "fn/site-fn.zip"
-  content_base64 = filebase64(data.archive_file.fn.output_path)
-  content_type   = "application/zip"
 }
 
 data "aws_iam_policy_document" "fn_trust" {
@@ -70,18 +62,16 @@ resource "aws_lambda_function" "site" {
   #checkov:skip=CKV_AWS_117:Only talks to S3. A VPC would need an S3 endpoint and adds nothing here.
   #checkov:skip=CKV_AWS_173:The only variable is the bucket name. No secrets.
   #checkov:skip=CKV_AWS_272:Code comes from this repo through the approved plan. No signing profile for a demo.
-  function_name     = local.fn_name
-  description       = "Serves index.html from the private site bucket"
-  role              = aws_iam_role.fn.arn
-  runtime           = "python3.13"
-  handler           = "handler.handler"
-  architectures     = ["arm64"]
-  memory_size       = 128
-  timeout           = 5
-  s3_bucket         = aws_s3_object.fn.bucket
-  s3_key            = aws_s3_object.fn.key
-  s3_object_version = aws_s3_object.fn.version_id
-  source_code_hash  = data.archive_file.fn.output_base64sha256
+  function_name    = local.fn_name
+  description      = "Serves index.html from the private site bucket"
+  role             = aws_iam_role.fn.arn
+  runtime          = "python3.13"
+  handler          = "handler.handler"
+  architectures    = ["arm64"]
+  memory_size      = 128
+  timeout          = 5
+  filename         = data.archive_file.fn.output_path
+  source_code_hash = data.archive_file.fn.output_base64sha256
 
   environment {
     variables = {
