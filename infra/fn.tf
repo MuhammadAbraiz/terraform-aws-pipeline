@@ -62,16 +62,16 @@ resource "aws_lambda_function" "site" {
   #checkov:skip=CKV_AWS_117:Only talks to S3. A VPC would need an S3 endpoint and adds nothing here.
   #checkov:skip=CKV_AWS_173:The only variable is the bucket name. No secrets.
   #checkov:skip=CKV_AWS_272:Code comes from this repo through the approved plan. No signing profile for a demo.
-  function_name     = local.fn_name
-  description       = "Serves index.html from the private site bucket"
-  role              = aws_iam_role.fn.arn
-  runtime           = "python3.13"
-  handler           = "handler.handler"
-  architectures     = ["arm64"]
-  memory_size       = 128
-  timeout           = 5
-  filename          = data.archive_file.fn.output_path
-  source_code_hash  = data.archive_file.fn.output_base64sha256
+  function_name    = local.fn_name
+  description      = "Serves index.html from the private site bucket"
+  role             = aws_iam_role.fn.arn
+  runtime          = "python3.13"
+  handler          = "handler.handler"
+  architectures    = ["arm64"]
+  memory_size      = 128
+  timeout          = 5
+  filename         = data.archive_file.fn.output_path
+  source_code_hash = data.archive_file.fn.output_base64sha256
 
   environment {
     variables = {
