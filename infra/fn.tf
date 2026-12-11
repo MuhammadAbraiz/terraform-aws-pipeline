@@ -3,20 +3,12 @@ locals {
   fn_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${var.project}-site-fn-boundary"
 }
 
-# The zip is built during plan, but the apply job runs on a fresh runner
-# from the saved plan. So the zip bytes go into the plan through the S3
-# object below, and the function reads its code from S3.
+# Built during plan. The apply job runs on a fresh runner, so deploy.yml
+# stores .build/ next to the saved plan and restores it before apply.
 data "archive_file" "fn" {
   type        = "zip"
   source_file = "${path.module}/fn/handler.py"
   output_path = "${path.module}/.build/site-fn.zip"
-}
-
-resource "aws_s3_object" "fn" {
-  bucket         = aws_s3_bucket.site.id
-  key            = "fn/site-fn.zip"
-  content_base64 = filebase64(data.archive_file.fn.output_path)
-  content_type   = "application/zip"
 }
 
 data "aws_iam_policy_document" "fn_trust" {
@@ -78,9 +70,7 @@ resource "aws_lambda_function" "site" {
   architectures     = ["arm64"]
   memory_size       = 128
   timeout           = 5
-  s3_bucket         = aws_s3_object.fn.bucket
-  s3_key            = aws_s3_object.fn.key
-  s3_object_version = aws_s3_object.fn.version_id
+  filename          = data.archive_file.fn.output_path
   source_code_hash  = data.archive_file.fn.output_base64sha256
 
   environment {

@@ -35,6 +35,7 @@ jobs:
       plan_key: ${{ steps.store.outputs.plan_key }}
       plan_sha256: ${{ steps.store.outputs.plan_sha256 }}
       plan_created_at: ${{ steps.store.outputs.plan_created_at }}
+      build_sha256: ${{ steps.store.outputs.build_sha256 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -111,9 +112,15 @@ jobs:
           key="plans/production/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/tfplan"
           sha=$(sha256sum infra/tfplan | cut -d' ' -f1)
           aws s3 cp infra/tfplan "s3://${STATE_BUCKET}/${key}" --only-show-errors
+          # Files the plan reads from disk (the Lambda zip) are not inside the
+          # plan, and the apply job starts from a clean checkout. Ship them too.
+          tar -czf build.tgz -C infra .build
+          build_sha=$(sha256sum build.tgz | cut -d' ' -f1)
+          aws s3 cp build.tgz "s3://${STATE_BUCKET}/${key%/tfplan}/build.tgz" --only-show-errors
           {
             echo "plan_key=${key}"
             echo "plan_sha256=${sha}"
+            echo "build_sha256=${build_sha}"
             echo "plan_created_at=$(date -u +%s)"
           } >> "$GITHUB_OUTPUT"
           {
@@ -166,6 +173,7 @@ jobs:
           PLAN_KEY: ${{ needs.plan.outputs.plan_key }}
           PLAN_SHA256: ${{ needs.plan.outputs.plan_sha256 }}
           PLAN_CREATED_AT: ${{ needs.plan.outputs.plan_created_at }}
+          BUILD_SHA256: ${{ needs.plan.outputs.build_sha256 }}
         run: |
           age=$(( $(date -u +%s) - PLAN_CREATED_AT ))
           if [ "$age" -gt "$MAX_PLAN_AGE_SECONDS" ]; then
@@ -174,6 +182,9 @@ jobs:
           fi
           aws s3 cp "s3://${STATE_BUCKET}/${PLAN_KEY}" tfplan --only-show-errors
           echo "${PLAN_SHA256}  tfplan" | sha256sum -c -
+          aws s3 cp "s3://${STATE_BUCKET}/${PLAN_KEY%/tfplan}/build.tgz" build.tgz --only-show-errors
+          echo "${BUILD_SHA256}  build.tgz" | sha256sum -c -
+          tar -xzf build.tgz
 
       - name: terraform apply
         working-directory: infra
