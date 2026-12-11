@@ -163,16 +163,6 @@ data "aws_iam_policy_document" "read_workload" {
     actions   = ["logs:ListTagsForResource", "logs:ListTagsLogGroup"]
     resources = [local.fn_log_group, "${local.fn_log_group}:*"]
   }
-
-  # Only needed until the old CloudFront resources are gone from state.
-  statement {
-    sid = "ReadOldCloudFront"
-    actions = [
-      "cloudfront:GetOriginAccessControl",
-      "cloudfront:GetResponseHeadersPolicy",
-    ]
-    resources = ["*"]
-  }
 }
 
 # ---------- Plan role ----------
@@ -295,16 +285,6 @@ data "aws_iam_policy_document" "apply" {
       "logs:UntagLogGroup",
     ]
     resources = [local.fn_log_group, "${local.fn_log_group}:*"]
-  }
-
-  # Only needed until the old CloudFront resources are gone from state.
-  statement {
-    sid = "DeleteOldCloudFront"
-    actions = [
-      "cloudfront:DeleteOriginAccessControl",
-      "cloudfront:DeleteResponseHeadersPolicy",
-    ]
-    resources = ["*"]
   }
 }
 
